@@ -316,3 +316,11 @@ Still open for the walk: slot timing against a repeater (`TX_DL_OFS`), no repeat
 
 Image `s1` on hardware (ARM 0x3C23): user "looks fine" (boot, card, `TG91 World-wide` on the UR line, names on the
 call line). Files built with `tools/dmrdb.py` into `build/sdcard/KENWOOD/TH-D75/DMR/`.
+
+NXDN and P25 (2026-12-14, hotspot modes on): both receive on the radio. Neither transmit was heard by the hotspot.
+Read from the radio with UR = `NX65000` on band B:
+
+- NXDN: TXCFG source is 0. Menu 994 (NXDN ID) is not set, and a key-up with no NXDN ID stays D-STAR by design.
+  Settings 0x10F8 hold id 0, NAC word 0x0293 with a valid complement.
+- P25: the D75 copy of `tx_freq` in callerid.c applied the digital TX trim for kinds 1 to 4 only (written before
+  the P25 merge; trim.c has 1 to 5). So P25 went out without the stored +640 Hz. Fixed.

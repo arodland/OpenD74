@@ -256,7 +256,7 @@ void tx_freq(uint32_t hz, uint32_t band)
 {
     uint32_t kind = TXCFG[1] & 0xFFu, cls = BAND_CLASS(DISP_SEL & 1u);
     int32_t t = 0;
-    if (TXCFG[0] == 0x54524D44u && kind >= 1 && kind <= 4 && (cls == 2 || cls == 3)) {
+    if (TXCFG[0] == 0x54524D44u && kind >= 1 && kind <= 5 && (cls == 2 || cls == 3)) {   /* as trim.c: P25 too */
         trim_set_t s;
         trim_read(&s);
         if (TXCAL[0] == 0x4C435854u) t = (int32_t)TXCAL[3];                    /* calibration override */
