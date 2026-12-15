@@ -161,8 +161,13 @@ D75_UI = --word c016cd30=strip_a:00000000 --word c016cd50=strip_b:00000000 \
 	--ptr c0032a9c=single_strip:c0032c33 --ptr c0032aa8=single_strip:c0032c6d \
 	--ptr c0032ab4=single_strip:c0032c8f --ptr c0032ac0=single_strip:c0032cb1 \
 	$(foreach a,c0032a30 c0032a3c c0032a48 c0032a54 c0032a60 c0032a6c c0032a78 c0032a84 c0032a90,--ptr $(a)=dual_inactive:c005be69)
-# Received packets to the KISS port in APRS mode (aprskiss.c)
-D75_KISS = --bl c0049e4e=kiss_rx:c008bef8 --bl c008bf00=kiss_mode:c003dcd0 --bl c003e254=kiss_modeset:c008b528
+# KISS in APRS mode (aprskiss.c): receive and mode, host input, TX
+D75_KISS = --bl c0049e4e=kiss_rx:c008bef8 --bl c008bf00=kiss_mode:c003dcd0 --bl c003e254=kiss_modeset:c008b528 \
+	--bl c018da7a=kiss_accept:c008af90 --bl c018da86=kiss_cmd:c008afa4 \
+	--bl c008b446=kiss_try:c008aff0 --bl c003e902=kiss_tick:c0087de4 --bl c003e99e=kiss_tick:c0087de4 \
+	--bl c0087dee=kiss_busy:c003dd8a --bl c008b114=kiss_q_mode:c003dcd0 \
+	--bl c003e83a=kiss_txend:c0087efc --bl c003e866=kiss_txend:c0087efc --bl c003e820=kiss_nack:c0087b5a \
+	$(foreach a,c008bfa0 c008bfce c008b0a4 c008b0e8,--bl $(a)=kiss_tx_mode:c003dcd0)
 d75:
 	$(CC) $(CFLAGS) -DD75 -DUI_LINES -c callerid.c -o callerid_d75.o
 	$(CC) $(CFLAGS) -DD75 -c ui.c -o ui_d75.o

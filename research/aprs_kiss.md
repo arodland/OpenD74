@@ -60,7 +60,7 @@ mode, D74 0xC00CAD44, and sends the DSP-control task the same events), so the DS
 - D74: task-pool headroom for the second message per frame.
 - On-air test of a beacon falling due during a KISS transmission, and the reverse.
 
-## D75 receive-only version (`dmr/arm/aprskiss.c`)
+## D75 receive (`dmr/arm/aprskiss.c`)
 
 - Menu 998 "KISS in APRS mode", Off (default) / On. Stored as bit 14 of the NAC word at settings 0x10F8.
 - D74 menu 998 is P25 NAC. The D75 has no such item yet, so the number will clash if it is ported.
@@ -68,9 +68,26 @@ mode, D74 0xC00CAD44, and sends the DSP-control task the same events), so the DS
   selects the branch, so the mode byte itself never changes.
 - `kiss_modeset` (BL 0xC003E254, end of set-mode 0xC003E1EA, also the boot path) claims or releases the port through
   the stock port arbiter 0xC004F73E(0, on). Priorities against Data Mode and DV Gateway are stock.
-- Host bytes are dropped (mode check 0xC008AF90): no transmit, and KISS exit does not end it.
+- Host bytes are dropped (mode check 0xC008AF90): no transmit (added later, below).
 - While on, the menu 983 port has no CAT. MCP and our CAT tools need the other port or the setting off.
 - `tools/d75_kiss_emu.py` runs the patched image in an emulator: frames byte-exact with C0/DB escaping, APRS text
   the same with the setting on and off, port claim on boot and on every mode change.
 - On hardware (image `k1`, ARM 0x4095, DSP `sp2` 0x67A0, 2026-12-15): user report "it works". Which checks were
   done (Bluetooth port, power cycle, CAT after turning it off) was not recorded.
+
+## D75 transmit (same file)
+
+- The stock KISS queue, carrier sense, persistence and key-up are used. Their mode checks are answered by our getters.
+- APRS and KISS never share a transmission. `own` marks a KISS one, and whoever waits is served by the stock
+  channel-clear and slot timers (0xC003E8F4 / 0xC003E994, hooked as `kiss_tick`).
+- During a KISS transmission APRS sees a busy channel, and the waiting APRS packet type (0xC23E56AD) is put aside.
+  Otherwise the TX-end code 0xC0087EFC counts the KISS packet as the waiting message.
+- Found in the emulator: the slot timer can fire between a key-up request and its ack. Stock then keys the beacon
+  twice, is refused and clears its state. `kiss_busy` covers that gap.
+- Stock drops a KISS frame when the key-up is refused and can stall its queue. Here it retries 10 times, 1 s apart.
+  A frame already given to the radio task when the refusal comes back is not repeated.
+- Host KISS exit (C0 FF C0) and data frames under 15 bytes are ignored.
+- The channel-clear wait is the APRS one (timer value 80) against 10 in stock KISS mode, so KISS answers later.
+- TXDELAY, TXTAIL and speed commands from the host also apply to beacons. Turning 998 off restores the menu values.
+- Not handled: a host frame crossing with the DSP's "all sent" event. Stock KISS has the same window.
+- `tools/d75_kiss_emu.py` has a radio model with random mixes of frames, beacons, busy channel and refusals.
