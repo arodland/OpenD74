@@ -686,3 +686,14 @@ left in DDR.
 Layout `sh2` (DSP `O1F`): the shared-RAM set drops the pager's sample loop and the mbelib / ambe / ecc functions
 the decode path never calls (9.4 KB) and takes dmr_rx.o's `.ddrtext` (burst and LC decode, 13.9 KB). 71.9 KB used,
 `__sh_end` 0x8001FA00.
+
+Image `p1` (DSP `O1F`, layout `sh2`), DMR on band B, 60 s (`captures/d75_sh2_dmr.wav`): worst blocks 99k to 142k,
+mean during voice 66k (front end 28k, voice and rest 37k), burst decode worst 52.4k, vocoder decode stage 53k,
+7 underruns in 4570 frames.
+
+- Moving the burst decoder to shared RAM changed nothing (52.3k before, 52.4k after). Its cost is computation,
+  not code fetch. Same lesson as the YSF stages.
+- The worst blocks are front end 92k to 94k (the profile's front-end figure includes the burst decode, which
+  `dmr_rx_process` services) plus 46k of voice. So a DMR peak is sample loop about 28k + burst decode 52k +
+  speech rendering 37k to 46k.
+- User: NXDN and P25 transmit both heard by the hotspot (NXDN ID set in menu 994, P25 with the trim fix).
