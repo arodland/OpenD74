@@ -71,4 +71,6 @@ mode, D74 0xC00CAD44, and sends the DSP-control task the same events), so the DS
 - Host bytes are dropped (mode check 0xC008AF90): no transmit, and KISS exit does not end it.
 - While on, the menu 983 port has no CAT. MCP and our CAT tools need the other port or the setting off.
 - `tools/d75_kiss_emu.py` runs the patched image in an emulator: frames byte-exact with C0/DB escaping, APRS text
-  the same with the setting on and off, port claim on boot and on every mode change. Not tried on hardware yet.
+  the same with the setting on and off, port claim on boot and on every mode change.
+- On hardware (image `k1`, ARM 0x4095, DSP `sp2` 0x67A0, 2026-12-15): user report "it works". Which checks were
+  done (Bluetooth port, power cycle, CAT after turning it off) was not recorded.
