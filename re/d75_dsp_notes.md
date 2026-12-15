@@ -710,3 +710,21 @@ Image `sp1` (DSP `O20`, voice burst decode split in two), DMR on band B, 60 s (`
 - The split point is poor: timing search, refit and slicing are 45k of the 52k, the frame output only about 7k.
   The worst blocks are still front end 87k to 88k (sample loop plus the 45k) with 40k of voice.
 - No window over the 139.2k budget in this capture. Margin about 9k.
+
+Image `sp2` (DSP `O21`, voice burst decode in three blocks), DMR on band B, 60 s (`captures/d75_sp2_dmr.wav`):
+
+| | `p1` (one step) | `sp1` (two) | `sp2` (three) |
+|---|---|---|---|
+| front end incl. burst work, worst | 92k to 94k | 87k to 88k | 60k to 68k |
+| worst blocks | 99k to 142k | 87k to 130k | 75k to 124.5k |
+| mean during voice | 66k | 61k | 67k |
+| underruns / frames | 7 / 4570 | 12 / 3852 | 26 / 3444 |
+
+- "Worst burst decode" still reads 44.0k. That figure is the maximum over every kind of burst, so it is now set by
+  a kind that is not split (the sync burst, or a data burst such as a terminator with LC). The two highest blocks
+  (122k, 124k) have the front end at 68k with 55k of voice, which fits a terminator decoded while queued speech is
+  still being rendered: once per call.
+- Underruns are up (26, equal to the silent-frame count). Not explained. Different callers and signal quality
+  between captures, so it may not be the split, but it is not ruled out. User: audio sounds okay.
+- Margin to the 139.2k budget in this capture: 15k. `__ddr_end` is 0xC2082DB8 since the hot code left DDR, so
+  about 119 KB of DDR is free.
