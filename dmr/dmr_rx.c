@@ -150,10 +150,19 @@ static void decode_burst(dmr_rx_t *rx, dmr_pend_t *p)
             }
     } else {
         if (!p->have_lv || !(g > 0)) return;      /* no level estimate */
+#if defined(__TMS320C6X__) && defined(D75)
+        if (rx->emit_pend == 2) best_d = rx->emit_d;          /* second call: the search ran in the block before */
+        else {
+#endif
         for (d = -p->search; d <= p->search; d++) {
             float e = slice_err(rx, p->ts + d, g, c);
             if (e < best_e) { best_e = e; best_d = d; }
         }
+#if defined(__TMS320C6X__) && defined(D75)
+            rx->emit_d = best_d; rx->emit_pend = 2;
+            return;
+        }
+#endif
         /* decision-directed refit */
         {
             float ig = 1.0f / g;
@@ -587,8 +596,14 @@ void dmr_rx_process(dmr_rx_t *rx, const int16_t *x, int n)
     if (rx->emit_pend) {                          /* second half of a voice burst: nothing else in this block */
         if (rx->allow_decode) {
             uint32_t t0 = rx->tsc ? rx->tsc() : 0;
-            emit_frames(rx, rx->emit_dib, rx->emit_burst);
-            rx->emit_pend = 0; rx->busy = 1;
+            if (rx->emit_pend == 2) {             /* refit and slicing; leaves emit_pend 1 */
+                decode_burst(rx, &rx->pend[rx->emit_idx]);
+                rx->pend[rx->emit_idx].used = 0;
+            } else {
+                emit_frames(rx, rx->emit_dib, rx->emit_burst);
+                rx->emit_pend = 0;
+            }
+            rx->busy = 1;
             if (rx->tsc) { uint32_t dt = rx->tsc() - t0; if (dt > rx->dec_cyc_max) rx->dec_cyc_max = dt; }
         }
         return;
@@ -607,7 +622,12 @@ void dmr_rx_process(dmr_rx_t *rx, const int16_t *x, int n)
             uint32_t t0 = rx->tsc ? rx->tsc() : 0;
             if (rx->pend[best].burst < 0) decode_data_burst(rx, &rx->pend[best]);
             else decode_burst(rx, &rx->pend[best]);
-            rx->pend[best].used = 0; rx->busy = 1;
+#if defined(__TMS320C6X__) && defined(D75)
+            if (rx->emit_pend == 2) rx->emit_idx = best;      /* the entry stays until the second call */
+            else
+#endif
+            rx->pend[best].used = 0;
+            rx->busy = 1;
             if (rx->tsc) { uint32_t dt = rx->tsc() - t0; if (dt > rx->dec_cyc_max) rx->dec_cyc_max = dt; }
         }
     }

@@ -101,9 +101,10 @@ typedef struct {
     uint32_t (*tsc)(void);       /* optional cycle counter for profiling */
     uint32_t dec_cyc_max;        /* worst burst-decode cycles */
 #if defined(__TMS320C6X__) && defined(D75)
-    /* D75: a voice burst is decoded in two blocks (timing and slicing, then the frames), see decode_burst */
+    /* D75: a voice burst is decoded in three blocks (timing search, refit and slicing, then the frames), see
+       decode_burst. emit_pend: 2 = search done (emit_d, pend[emit_idx]), 1 = sliced (emit_dib, emit_burst) */
     unsigned char emit_dib[108];
-    int      emit_burst, emit_pend;
+    int      emit_burst, emit_pend, emit_d, emit_idx;
 #endif
     dmr_voice_cb voice_cb;
     dmr_event_cb event_cb;
