@@ -100,6 +100,11 @@ typedef struct {
     float    fofs_g, fofs_c;         /* last checked fit: gain and offset (matched-filter units) */
     uint32_t (*tsc)(void);       /* optional cycle counter for profiling */
     uint32_t dec_cyc_max;        /* worst burst-decode cycles */
+#if defined(__TMS320C6X__) && defined(D75)
+    /* D75: a voice burst is decoded in two blocks (timing and slicing, then the frames), see decode_burst */
+    unsigned char emit_dib[108];
+    int      emit_burst, emit_pend;
+#endif
     dmr_voice_cb voice_cb;
     dmr_event_cb event_cb;
     void    *ctx;

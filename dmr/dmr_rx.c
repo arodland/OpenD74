@@ -175,7 +175,12 @@ static void decode_burst(dmr_rx_t *rx, dmr_pend_t *p)
     if (rx->event_cb)
         rx->event_cb(rx->ctx, DMR_EV_VOICE_BURST, p->ts + best_d, (float)p->burst, g,
                      slice_err(rx, p->ts + best_d, g, c) / 108.0f);
+#if defined(__TMS320C6X__) && defined(D75)
+    for (j = 0; j < 108; j++) rx->emit_dib[j] = dib[j];     /* the frames go out in the next block (dmr_rx_process) */
+    rx->emit_burst = p->burst; rx->emit_pend = 1;
+#else
     emit_frames(rx, dib, p->burst);
+#endif
 }
 
 
@@ -578,6 +583,17 @@ void dmr_rx_process(dmr_rx_t *rx, const int16_t *x, int n)
     /* service due burst decodes once per block; at most one per call to bound the
        worst-case block time (others wait <= 0.5 ms, well inside the ring look-back).
        Burst A (sync) entries first so their levels propagate to B..F. */
+#if defined(__TMS320C6X__) && defined(D75)
+    if (rx->emit_pend) {                          /* second half of a voice burst: nothing else in this block */
+        if (rx->allow_decode) {
+            uint32_t t0 = rx->tsc ? rx->tsc() : 0;
+            emit_frames(rx, rx->emit_dib, rx->emit_burst);
+            rx->emit_pend = 0; rx->busy = 1;
+            if (rx->tsc) { uint32_t dt = rx->tsc() - t0; if (dt > rx->dec_cyc_max) rx->dec_cyc_max = dt; }
+        }
+        return;
+    }
+#endif
     {
         int best = -1;
         for (i = 0; i < DMR_MAXPEND; i++) {
