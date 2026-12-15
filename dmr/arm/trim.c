@@ -174,6 +174,11 @@ void hs_set(uint32_t v)
 #define T1_HS 0x7100
 __attribute__((aligned(4))) const int16_t hs_opts[3] = { T1_HS, T1_HS + 1, T1_HS + 2 };
 
+#ifdef D75
+#define T1_KISS 0x7200                          /* menu 998 (menu.c kiss_aprs) */
+__attribute__((aligned(4))) const int16_t kiss_opts[2] = { T1_KISS, T1_KISS + 1 };
+#endif
+
 #define T1_OURS 0x7000
 __attribute__((aligned(4))) const int16_t trim_opts[TRIM_NOPT] = {
 #define O8(n) T1_OURS + (n), T1_OURS + (n) + 1, T1_OURS + (n) + 2, T1_OURS + (n) + 3, \
@@ -203,6 +208,10 @@ __asm__(
     "    .byte 0, 2, 0, 0x5f\n"
 #endif
     "    .word hs_get, hs_set, 0, hs_opts\n"
+#ifdef D75
+    "    .byte 0, 1, 0, 0x5f\n"                             /* KISS in APRS mode: Off / On */
+    "    .word kiss_aprs, kiss_aprs_set, 0, kiss_opts\n"
+#endif
     "    .text\n");
 
 /* item -> list editor (replaces c003dea0): stock {u16 item, u16 editor} pairs at 0xC003DECC, 0xFFFF end, else 0 */
@@ -211,6 +220,9 @@ uint32_t le_lookup(uint32_t item)
     const volatile uint16_t *p = (const volatile uint16_t *)LE_PAIRS;
     if (item == ITEM_TRIM) return LE_TRIM;
     if (item == ITEM_TRIM + 1) return LE_TRIM + 1;
+#ifdef D75
+    if (item == ITEM_TRIM + 2) return LE_TRIM + 2;
+#endif
     for (; p[0] != 0xFFFFu; p += 2)
         if (p[0] == item) return p[1] & 0xFFu;
     return 0;
@@ -238,6 +250,13 @@ void t1_text(char *dst, int idx)
         for (i = 0; i < 20; i++) { dst[i] = *s; if (*s) s++; }
         return;
     }
+#ifdef D75
+    if (idx == T1_KISS || idx == T1_KISS + 1) {
+        const char *s = idx == T1_KISS ? "Off" : "On";
+        for (i = 0; i < 20; i++) { dst[i] = *s; if (*s) s++; }
+        return;
+    }
+#endif
     if (idx < T1_OURS || idx >= T1_OURS + TRIM_NOPT) {
         MEMCPY(dst, (const char *)T1_BASE + idx * 40 + (LANG() == 1 ? 20 : 0), 20);
         return;

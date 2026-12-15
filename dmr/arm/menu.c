@@ -33,7 +33,7 @@
 #error "MENU_SRC: firmware image to copy the stock item table from"
 #endif
 #ifdef D75
-/* D75: 221 stock items at 0xC014C1A8, ours are 221..225 (menu numbers 993..997 as on the D74). Row formatters:
+/* D75: 221 stock items at 0xC014C1A8, ours are 221..226 (menu numbers 993..997 as on the D74, 998 = KISS in APRS mode). Row formatters:
    kind 3 0xC014D3D1, kind 0 0xC014D3B1 (the ones the stock items of those kinds use). No P25 NAC item yet: the
    text-editor table has three empty slots (51..53), a fourth needs the table relocated. */
 __asm__(
@@ -47,6 +47,7 @@ __asm__(
     "    .hword 0x7F03\n    .byte 3, 0, 0, 0\n    .hword 0\n    .word 0\n    .word 0xc014d3d1\n"   /* 223 Pager RIC */
     "    .hword 0x7F04\n    .byte 0, 0, 0, 0\n    .hword 0\n    .word 0\n    .word 0xc014d3b1\n"   /* 224 Digital TX Trim */
     "    .hword 0x7F05\n    .byte 0, 0, 0, 0\n    .hword 0\n    .word 0\n    .word 0xc014d3b1\n"   /* 225 DMR Hotspot */
+    "    .hword 0x7F06\n    .byte 0, 0, 0, 0\n    .hword 0\n    .word 0\n    .word 0xc014d3b1\n"   /* 226 KISS in APRS mode */
     "    .text\n");
 __attribute__((aligned(4))) const uint16_t str_map[] = { 168, 1, 62, 8, 96, 15, 98, 16, 101, 11, 118, 17, 119, 18, 122, 19,
                              108, 27, 110, 28, 113, 29,          /* stock pairs at 0xC0068AF8 */
@@ -156,6 +157,7 @@ void dmrid_set(const char *buf)                 /* editor commit */
 #define NXDNID_ADDR 0x10F8u
 #define P25_FIXED   0x8000u                     /* NAC word bit 15: fixed NAC (bits 0..11); else Auto, bits 0..11 =
                                                    the learned NAC (0 = none) */
+#define NW_KISS     0x4000u                     /* NAC word bit 14: D75 menu 998 "KISS in APRS mode" (aprskiss.c) */
 #define P25_NAC_DEFAULT 0x293u                  /* MMDVMHost default */
 static void nx_read(uint32_t *id, uint32_t *nacw)
 {
@@ -209,7 +211,7 @@ void p25_nac_heard(uint32_t nac)                /* UI task; written only when it
     nac &= 0xFFFu;
     nx_read(&id, &nw);
     if ((nw & P25_FIXED) || !nac || (nw & 0xFFFu) == nac) return;
-    nx_write(id, nac);
+    nx_write(id, nac | (nw & NW_KISS));
 }
 static const char hexd[16] = { '0','1','2','3','4','5','6','7','8','9','A','B','C','D','E','F' };
 #define ED_TEXT ((char *)0xc235a8dcu)            /* the text editor's buffer (filled by get() on open) */
@@ -234,9 +236,22 @@ void nac_set(const char *buf)                   /* 1..4 hex digits <= FFF: fixed
         v = v * 16u + (uint32_t)x;
     }
     nx_read(&id, &nw);
-    if (n && !buf[n] && v <= 0xFFFu) nx_write(id, P25_FIXED | v);
-    else if (nw & P25_FIXED) nx_write(id, 0);       /* back to Auto (learn again) */
+    if (n && !buf[n] && v <= 0xFFFu) nx_write(id, P25_FIXED | v | (nw & NW_KISS));
+    else if (nw & P25_FIXED) nx_write(id, nw & NW_KISS);   /* back to Auto (learn again) */
 }
+
+#ifdef D75
+/* KISS in APRS mode (998): Off (default) / On */
+void kiss_sync(void);                           /* aprskiss.c */
+uint32_t kiss_aprs(void) { uint32_t id, nw; nx_read(&id, &nw); return (nw & NW_KISS) ? 1u : 0u; }
+void kiss_aprs_set(uint32_t v)
+{
+    uint32_t id, nw;
+    nx_read(&id, &nw);
+    nx_write(id, (nw & ~NW_KISS) | (v ? NW_KISS : 0u));
+    kiss_sync();
+}
+#endif
 
 /* Pager RIC (21-bit POCSAG address, Configuration > System > 995): settings 0x10E4 as {ric, ~ric}.
    Set: only pages to this RIC become APRS-list messages with pop-up / beep (ui.c). 0 = not set: all pages do. */
@@ -270,7 +285,7 @@ void ric_set(const char *buf)
 
 /* ---- label getter hook (0xC0000238: ldr r3,[pc,#0]; bx r3; .word t0_label|1) ---- */
 #ifdef D75
-static const char t0_ext[7][20] = { "DMR", "DMR ID", "NXDN ID", "Pager RIC", "Digital TX Trim", "DMR Hotspot", "" };
+static const char t0_ext[7][20] = { "DMR", "DMR ID", "NXDN ID", "Pager RIC", "Digital TX Trim", "DMR Hotspot", "KISS in APRS mode" };
 #else
 static const char t0_ext[7][20] = { "DMR", "DMR ID", "NXDN ID", "Pager RIC", "Digital TX Trim", "Hotspot / Terminal", "P25 NAC" };
 #endif

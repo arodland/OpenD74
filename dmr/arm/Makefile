@@ -130,14 +130,15 @@ debugimage: image debugcat.elf
 D75_BASE ?= ../../build/d75_fw_gmread.bin
 D75_OUT  ?= ../../build/d75_fw_cid.bin
 D75_STOCK ?= ../../re/archive_fw/d75_v103/seg/FIRMWARE_0x00200000.bin
-# Menu items 221..225 = 993 DMR ID, 994 NXDN ID, 995 Pager RIC, 996 Digital TX Trim, 997 DMR Hotspot (menu.c, trim.c):
+# Menu items 221..226 = 993 DMR ID, 994 NXDN ID, 995 Pager RIC, 996 Digital TX Trim, 997 DMR Hotspot, 998 KISS in
+# APRS mode (menu.c, trim.c, aprskiss.c):
 #  item table 0xC014C1A8 relocated (6 literals, 2 adr -> ldr through the old table's first word), count bounds
-#  221 -> 226, System subgroup 3 -> 8 items; text-editor map via a literal; text-editor slots 51..53 filled in place;
+#  221 -> 227, System subgroup 3 -> 9 items; text-editor map via a literal; text-editor slots 51..53 filled in place;
 #  label getter, item -> list-editor lookup and option-text getter hooked; list-editor table relocated (5 literals,
 #  1 adr); editor key call retargeted. Sites and old values checked against the stock image, see re/d75_arm_notes.md.
 D75_MENU = $(foreach a,c0043d7c c0069704 c00741d4 c00976d4 c014ba4c c014bf9c,--word $(a)=menu_items:c014c1a8) \
 	--half c014c160=4911:a111 --half c014c188=4807:a007 --word c014c1a8=menu_items:00050039 \
-	--half c014c176=2de2:2ddd --half c014bda8=2de2:2ddd --half c014bdae=22e1:22dc --half c017d7e8=0008:0003 \
+	--half c014c176=2de3:2ddd --half c014bda8=2de3:2ddd --half c014bdae=22e2:22dc --half c017d7e8=0009:0003 \
 	--half c0068adc=4b06:a306 --word c0068af8=str_map:000100a8 \
 	--half c006ac04=7f08:7f00 --ptr c006ac08=dmrid_get:00000000 --ptr c006ac0c=dmrid_set:00000000 \
 	--word c006ac10=dig_cs1:00000000 --word c006ac14=dig_cs2:00000000 \
@@ -160,6 +161,8 @@ D75_UI = --word c016cd30=strip_a:00000000 --word c016cd50=strip_b:00000000 \
 	--ptr c0032a9c=single_strip:c0032c33 --ptr c0032aa8=single_strip:c0032c6d \
 	--ptr c0032ab4=single_strip:c0032c8f --ptr c0032ac0=single_strip:c0032cb1 \
 	$(foreach a,c0032a30 c0032a3c c0032a48 c0032a54 c0032a60 c0032a6c c0032a78 c0032a84 c0032a90,--ptr $(a)=dual_inactive:c005be69)
+# Received packets to the KISS port in APRS mode (aprskiss.c)
+D75_KISS = --bl c0049e4e=kiss_rx:c008bef8 --bl c008bf00=kiss_mode:c003dcd0 --bl c003e254=kiss_modeset:c008b528
 d75:
 	$(CC) $(CFLAGS) -DD75 -DUI_LINES -c callerid.c -o callerid_d75.o
 	$(CC) $(CFLAGS) -DD75 -c ui.c -o ui_d75.o
@@ -167,9 +170,10 @@ d75:
 	$(CC) $(CFLAGS) -DD75 '-DMENU_SRC="$(D75_STOCK)"' -c menu.c -o menu_d75.o
 	$(CC) $(CFLAGS) -DD75 '-DMENU_SRC="$(D75_STOCK)"' -c trim.c -o trim_d75.o
 	$(CC) $(CFLAGS) -DD75 -c walk.c -o walk_d75.o
-	$(CC) -mcpu=arm926ej-s -mthumb -nostdlib -T link_d75.ld -Wl,--no-warn-rwx-segments -o callerid_d75.elf callerid_d75.o ui_d75.o sdlook_d75.o menu_d75.o trim_d75.o walk_d75.o -lgcc
+	$(CC) $(CFLAGS) -DD75 -c aprskiss.c -o aprskiss_d75.o
+	$(CC) -mcpu=arm926ej-s -mthumb -nostdlib -T link_d75.ld -Wl,--no-warn-rwx-segments -o callerid_d75.elf callerid_d75.o ui_d75.o sdlook_d75.o menu_d75.o trim_d75.o walk_d75.o aprskiss_d75.o -lgcc
 	python3 ../../tools/arm_patch.py $(D75_BASE) callerid_d75.elf $(D75_OUT) --ptr c0140394=dmr_dsp_handler:c00d37e1 \
 	    --bl c00d6540=tx_freq:c006dda4 $(D75_MENU) \
 	    --ptr c0140480=beep_on:c00d3839 --ptr c0140484=beep_off:c00d384b $(D75_UI) \
-	    --bl c0192884=fs_hook:c008d8cc
+	    --bl c0192884=fs_hook:c008d8cc $(D75_KISS)
 .PHONY: d75
