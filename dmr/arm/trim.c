@@ -171,6 +171,65 @@ void hs_set(uint32_t v)
     mmdvm_term_update(v == 2);
 #endif
 }
+#ifdef D75
+/* ---- voice guidance for the option being highlighted in 996 / 997 (re/d75_arm_notes.md "Voice guidance") ----
+ * The announcer 0xC01455FC, on list-editor screens (type 3), takes the open editor id (0xC0042EC8) through a
+ * 145-entry jump table; each case reads the highlighted option (0xC0042F16) and queues its words. An id above 144
+ * (ours: 145 trim, 146 hotspot) goes to `bl 0xC0145F48` at 0xC01456C2, which is only `pop {r0, pc}`: it returns
+ * from the announcer, so nothing is said. That BL is retargeted to vg_list_stub, which speaks ours and then does
+ * the same pop. A stock option routine is: 0xC013397A (start), 0xC0133954 per prompt, 0x7FF, 0xC0133906 (play).
+ * Prompts from stock option texts: 40 "Auto", 125 "Plus", 126 "Minus" (lists 138, 141), 67 "Hertz" (1750Hz);
+ * 26..35 digits, 0..25 letters. No recorded word for Duplex or Simplex, so they are spelled. */
+#define VG_BEGIN  ((void (*)(void))0xc013397bu)
+#define VG_PUSH   ((void (*)(uint32_t))0xc0133955u)
+#define VG_PLAY   ((void (*)(void))0xc0133907u)
+#define LE_CURSOR ((uint32_t (*)(void))0xc0042f17u)
+#define VG_END    0x7FFu
+#define VG_GAP    0x7F3u
+#define VG_AUTO   40u
+#define VG_HZ     67u
+#define VG_PLUS   125u
+#define VG_MINUS  126u
+void vg_spell(const char *s);                   /* menu.c */
+static void vg_hz(int32_t hz)                   /* "Minus 1 0 0 0 Hertz", "0 Hertz": digits as the stock "1750Hz" */
+{
+    uint8_t d[6];
+    int n = 0;
+    uint32_t v = (uint32_t)(hz < 0 ? -hz : hz);
+    if (hz) VG_PUSH(hz < 0 ? VG_MINUS : VG_PLUS);
+    do { d[n++] = (uint8_t)(v % 10u); v /= 10u; } while (v && n < 6);
+    while (n) VG_PUSH(26u + d[--n]);
+    VG_PUSH(VG_HZ);
+}
+void vg_list_ext(uint32_t ed)
+{
+    uint32_t k = LE_CURSOR();
+    if (ed == LE_TRIM) {
+        VG_BEGIN();
+        if (k == 0) {                           /* "Auto", then the learned value as on the screen ("Auto +640 Hz") */
+            trim_set_t t;
+            trim_read(&t);
+            VG_PUSH(VG_AUTO);
+            if (t.learned != TRIM_NONE) { VG_PUSH(VG_GAP); vg_hz(t.learned); }
+        } else if (k < TRIM_NOPT) vg_hz(-1000 + (int32_t)(k - 1u) * TRIM_STEP);
+        VG_PUSH(VG_END);
+        VG_PLAY();
+    } else if (ed == LE_TRIM + 1) {
+        VG_BEGIN();
+        vg_spell(k ? "DMR SIMPLEX" : "DMR DUPLEX");
+        VG_PUSH(VG_END);
+        VG_PLAY();
+    }
+}
+__asm__(
+    "    .text\n"
+    "    .balign 2\n"
+    "    .global vg_list_stub\n"
+    "    .thumb_func\n"
+    "vg_list_stub:\n"                           /* r0 = editor id; the announcer's frame is still {r7, lr} */
+    "    bl vg_list_ext\n"
+    "    pop {r0, pc}\n");
+#endif
 #define T1_HS 0x7100
 __attribute__((aligned(4))) const int16_t hs_opts[3] = { T1_HS, T1_HS + 1, T1_HS + 2 };
 

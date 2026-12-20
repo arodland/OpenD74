@@ -316,3 +316,26 @@ Still open for the walk: slot timing against a repeater (`TX_DL_OFS`), no repeat
 
 Image `s1` on hardware (ARM 0x3C23): user "looks fine" (boot, card, `TG91 World-wide` on the UR line, names on the
 call line). Files built with `tools/dmrdb.py` into `build/sdcard/KENWOOD/TH-D75/DMR/`.
+
+## Voice guidance for menus 993..997, 2026-12-14
+
+With voice guidance on, menus 993..997 said only "menu" and the number. Three stock announcers skip our items:
+
+- Menu names: the announcer 0xC0131470 speaks "menu", the digits, then calls name[group][subgroup](cursor) from the
+  table at 0xC0171740 (16 words per group). Configuration > System is entry [9][9] (0xC01719A4 -> 0xC0139B01), which
+  names only cursor 0 (Language), 1 (Version) and 9 (Reset). The entry now points to `vg_sys_name` (menu.c), which
+  names cursors 3..7 and passes the rest to the stock one.
+- Prompts are queued with 0xC0133954: 0..25 are the letters A..Z (stock spells "LED Control" this way), 26..35 the
+  digits, 0x7F3 the pause at a space. Recorded words used: 115 "TX", 374 "Digital", 40 "Auto", 125 "Plus",
+  126 "Minus", 67 "Hertz". There is no recorded word for ID, Pager, Trim, Hotspot, Duplex or Simplex, so those are
+  spelled.
+- List options (996, 997): the announcer 0xC01455FC sends list editors through a 145-entry jump table. Our editor ids
+  (145 and up) reach `bl 0xC0145F48` at 0xC01456C2, which only returns. That BL now goes to `vg_list_stub` (trim.c),
+  which speaks the highlighted option and does the same return. A stock option routine is 0xC013397A (start),
+  0xC0133954 per prompt, 0x7FF, 0xC0133906 (play).
+- Text entry (993..995): the same announcer asks 0xC0068C14 for the open editor id and has no case for ours (51..53).
+  The call at 0xC0145D7E now goes to `vg_ed_id` (menu.c), which reads the editor's own buffer with the stock reader
+  0xC012D238 and returns 0xFF, which no case matches.
+
+On hardware 2026-12-16, flashed together with the KISS branch: the user, who uses voice guidance, confirmed that
+menus 993..998 speak their names. The spoken option values (996, 997) and digits (993..995) are not confirmed yet.
