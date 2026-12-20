@@ -281,6 +281,42 @@ void t0_label(char *dst, int idx)
     MEMCPY(dst, s, 0x14);
 }
 
+#ifdef D75
+/* ---- voice guidance names for 993..997 (re/d75_arm_notes.md "Voice guidance") ----
+ * The menu announcer 0xC0131470 speaks "menu", the three digits, then calls name[group][subgroup](cursor) from the
+ * table at 0xC0171740 (16 words per group). Configuration > System is entry [9][9], 0xC0139B01: it names cursor 0
+ * Language, 1 Version and 9 Reset (999) and says nothing for anything else, so our items were number only.
+ * vg_sys_name replaces that entry and passes every other cursor to it.
+ * Prompts are queued with 0xC0133954: 0..25 = the letters A..Z (stock spells "LED Control" this way), 26..35 = the
+ * digits, 0x7F3 = the pause the stock text reader puts at a space. Word prompts taken from stock menu names:
+ * 115 "TX" (TX Inhibit), 374 "Digital" (Digital Auto Reply, Digital Code). No recorded word exists for ID, Pager,
+ * Trim or Hotspot, so those are spelled. */
+#define VG_PUSH   ((void (*)(uint32_t))0xc0133955u)
+#define VG_SYS    ((void (*)(uint32_t))0xc0139b01u)
+#define VG_GAP    0x7F3u
+#define VG_TX     115u
+#define VG_DIGITAL 374u
+void vg_spell(const char *s)                    /* "DMR ID": letters, a pause at each space (also trim.c) */
+{
+    for (; *s; s++) {
+        if (*s >= 'A' && *s <= 'Z') VG_PUSH((uint32_t)(*s - 'A'));
+        else if (*s >= '0' && *s <= '9') VG_PUSH((uint32_t)(*s - '0') + 26u);
+        else if (*s == ' ') VG_PUSH(VG_GAP);
+    }
+}
+void vg_sys_name(uint32_t cursor)               /* cursor 3..7 = items 221..225 = menus 993..997 */
+{
+    switch (cursor) {
+    case 3: vg_spell("DMR ID"); break;
+    case 4: vg_spell("NXDN ID"); break;
+    case 5: vg_spell("PAGER RIC"); break;
+    case 6: VG_PUSH(VG_DIGITAL); VG_PUSH(VG_TX); VG_PUSH(VG_GAP); vg_spell("TRIM"); break;
+    case 7: vg_spell("DMR HOTSPOT"); break;
+    default: VG_SYS(cursor);
+    }
+}
+#endif
+
 /* ---- digits never multi-tap: after each key in our editor, the next key starts a new character ----
  * The editor's key handler 0xc005f5c8 leaves state[1] = 2 ("multi-tap pending": the same key again
  * cycles inside its list in the same cell). Our lists are single digits, so "33" would stay "3".
@@ -305,6 +341,29 @@ int ed_key(uint32_t key, uint32_t arg)
     }
     return r;
 }
+
+#ifdef D75
+/* ---- voice guidance in the 993..995 editors (re/d75_arm_notes.md "Voice guidance") ----
+ * On a text-entry screen (type 8) the announcer 0xC01455FC asks 0xC0068C14 for the open editor id (ED_STATE[0]) and
+ * switches on the stock ids; ours (51..53) are not in the switch, so nothing is said. Stock cases copy the item's
+ * stored value with the editor's get() and read it with 0xC012D238(0, text), which spells it character by character.
+ * That BL (0xC0145D7E) comes here: for ours we read the editor's own buffer instead (the digits typed so far, the
+ * stored value when the editor has just opened) with the same reader, and return 0xFF, which no case matches. */
+#define ED_ID     ((uint32_t (*)(void))0xc0068c15u)
+#define VG_TEXT   ((void (*)(uint32_t, const char *))0xc012d239u)
+uint32_t vg_ed_id(void)
+{
+    uint32_t id = ED_ID();
+    char b[10];
+    int n = 0, max;
+    if (id < ED_FIRST || id > ED_FIRST + 2) return id;
+    max = id == ED_FIRST ? 8 : id == ED_FIRST + 1 ? 5 : 7;      /* DMR ID, NXDN ID, Pager RIC: the descriptors' lengths */
+    while (n < max && ED_BUF[n] >= '0' && ED_BUF[n] <= '9') { b[n] = ED_BUF[n]; n++; }
+    b[n] = 0;
+    VG_TEXT(0, b);
+    return 0xFF;
+}
+#endif
 
 /* ---- text-editor descriptors: the stock table (0xC0060240, 47 x 20 B) relocated with slot 47 appended ----
    {u8 maxlen, u8 jpflag, u8 jp2, u8 0, get(buf), set(buf), keymap pages, charset pages}. Slots 41..43 were empty in
