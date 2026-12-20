@@ -347,3 +347,5 @@ With voice guidance on, menus 993..997 said only "menu" and the number. Three st
 
 On hardware 2026-12-16, flashed together with the KISS branch: the user, who uses voice guidance, confirmed that
 menus 993..998 speak their names. The spoken option values (996, 997) and digits (993..995) are not confirmed yet.
+- Menu 998 (KISS in APRS mode, cursor 8, list editor 147): named "KISS APRS" and its Off / On spelled, in the same
+  hooks.

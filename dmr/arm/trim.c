@@ -175,7 +175,7 @@ void hs_set(uint32_t v)
 /* ---- voice guidance for the option being highlighted in 996 / 997 (re/d75_arm_notes.md "Voice guidance") ----
  * The announcer 0xC01455FC, on list-editor screens (type 3), takes the open editor id (0xC0042EC8) through a
  * 145-entry jump table; each case reads the highlighted option (0xC0042F16) and queues its words. An id above 144
- * (ours: 145 trim, 146 hotspot) goes to `bl 0xC0145F48` at 0xC01456C2, which is only `pop {r0, pc}`: it returns
+ * (ours: 145 trim, 146 hotspot, 147 KISS in APRS mode) goes to `bl 0xC0145F48` at 0xC01456C2, which is only `pop {r0, pc}`: it returns
  * from the announcer, so nothing is said. That BL is retargeted to vg_list_stub, which speaks ours and then does
  * the same pop. A stock option routine is: 0xC013397A (start), 0xC0133954 per prompt, 0x7FF, 0xC0133906 (play).
  * Prompts from stock option texts: 40 "Auto", 125 "Plus", 126 "Minus" (lists 138, 141), 67 "Hertz" (1750Hz);
@@ -217,6 +217,11 @@ void vg_list_ext(uint32_t ed)
     } else if (ed == LE_TRIM + 1) {
         VG_BEGIN();
         vg_spell(k ? "DMR SIMPLEX" : "DMR DUPLEX");
+        VG_PUSH(VG_END);
+        VG_PLAY();
+    } else if (ed == LE_TRIM + 2) {             /* 998 KISS in APRS mode: Off / On, spelled */
+        VG_BEGIN();
+        vg_spell(k ? "ON" : "OFF");
         VG_PUSH(VG_END);
         VG_PLAY();
     }

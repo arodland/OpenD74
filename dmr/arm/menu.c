@@ -319,7 +319,7 @@ void vg_spell(const char *s)                    /* "DMR ID": letters, a pause at
         else if (*s == ' ') VG_PUSH(VG_GAP);
     }
 }
-void vg_sys_name(uint32_t cursor)               /* cursor 3..7 = items 221..225 = menus 993..997 */
+void vg_sys_name(uint32_t cursor)               /* cursor 3..8 = items 221..226 = menus 993..998 */
 {
     switch (cursor) {
     case 3: vg_spell("DMR ID"); break;
@@ -327,6 +327,7 @@ void vg_sys_name(uint32_t cursor)               /* cursor 3..7 = items 221..225 
     case 5: vg_spell("PAGER RIC"); break;
     case 6: VG_PUSH(VG_DIGITAL); VG_PUSH(VG_TX); VG_PUSH(VG_GAP); vg_spell("TRIM"); break;
     case 7: vg_spell("DMR HOTSPOT"); break;
+    case 8: vg_spell("KISS APRS"); break;      /* 998 KISS in APRS mode (aprskiss.c) */
     default: VG_SYS(cursor);
     }
 }
