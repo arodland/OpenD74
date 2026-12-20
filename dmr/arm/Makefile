@@ -151,7 +151,12 @@ D75_MENU = $(foreach a,c0043d7c c0069704 c00741d4 c00976d4 c014ba4c c014bf9c,--w
 	--half c0042c9c=4b00:b430 --half c0042c9e=4718:0001 --ptr c0042ca0=le_lookup:00102200 \
 	--half c000409c=4b00:b538 --half c000409e=4718:0004 --ptr c00040a0=t1_text:f00c000d \
 	$(foreach a,c0042f4c c00431f0 c00435c4 c00437b8 c0043c6c,--word $(a)=le_desc:c0043d84) \
-	--half c0043d18=481a:a01a --word c0043d84=le_desc:5f000700
+	--half c0043d18=481a:a01a --word c0043d84=le_desc:5f000700 \
+	--ptr c01719a4=vg_sys_name:c0139b01 --bl c01456c2=vg_list_stub:c0145f48 --bl c0145d7e=vg_ed_id:c0068c14
+# (last line) voice guidance: Configuration > System name announcer, entry [9][9] of the table at 0xC0171740, -> vg_sys_name
+#  (menu.c), which names 993..997 and passes Language / Version / Reset to the stock one; list-editor option announcer,
+#  the "id > 144: return" BL at 0xC01456C2 -> vg_list_stub (trim.c), which speaks 996 / 997's highlighted option.
+#  Text-entry announcer: its editor-id call at 0xC0145D7E -> vg_ed_id (menu.c), which reads the digits in 993..995.
 # Main-screen lines (ui.c): the D74's UI_PATCHES at the D75's tables (same shapes, descriptors identical):
 #  INACTIVE layout 1 A / B 0xC016CD30 / 50, ACTIVE A L4, A L5, B L4, B L5 idx 4 0xC016C51C / 544 / 6FC / 724,
 #  redraw entries 0xC0032A30 + 12k (k 0..8 dual, 9..12 single-band panes)
